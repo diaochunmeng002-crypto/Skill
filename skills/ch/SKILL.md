@@ -108,21 +108,25 @@ Write to:
 依据：<manifest/config/source paths>
 
 [CLI]
-启动：<command>
-参数：<only required or representative flags>
+启动：<minimal command; same technique as before, e.g. python -m pkg>
+参数：<only required flags not already shown in 启动 or 变体; omit if empty>
+变体：<purpose>: <full command with optional flags, e.g. python -m pkg --foo --bar>
 入口：<file or module:function>
 访问：<terminal or expected output>
 依据：<relative/source/path:line or manifest section>
 
 [Service]
-启动：<command>
+启动：<minimal command>
+变体：<another variant if needed; omit line when none>
+参数：<only required flags not already shown in 启动 or 变体; omit if empty>
 访问：<http://host:port or 未确认>
 依赖：<required service/startup order, or 无>
 入口：<source entry>
 依据：<relative/source/path:line>
 
 [Web]
-启动：<command>
+启动：<minimal command>
+变体：<command with optional flags; same rules as CLI>
 访问：<http://host:port or 未确认>
 依赖：<shared setup already covered above, or mode-specific dependency>
 依据：<source entry and config paths>
@@ -158,6 +162,10 @@ environment or dependency set.
   confidence and has no meaningful side effects.
 - If CLI and service share installation but differ in launch flags, repeat only
   the launch command in each section.
+- `启动` is always the shortest repeatable command; `变体` lines extend that
+  same entry with documented flags. Do not replace `启动` with a long flag list.
+- Variants must be traceable to project sources; label each variant's purpose in
+  a few Chinese characters (恢复会话、详细输出、指定配置、etc.).
 - If a service has multiple processes, list them in startup order under one
   `[Service]` section.
 - Do not present an installer for users who already have the source checkout

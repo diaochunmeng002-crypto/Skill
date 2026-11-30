@@ -1,0 +1,4 @@
+interface:
+  display_name: "CD2"
+  short_description: "Add VS Code/Cursor F5 launch.json for Python module entries"
+  default_prompt: "Use $cd2 to add or update .vscode/launch.json for F5 debugging with python -m, fix __main__ entry if needed, and write study/cd2_*.txt with startup steps."

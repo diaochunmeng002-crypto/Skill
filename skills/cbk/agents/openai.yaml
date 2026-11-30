@@ -1,0 +1,4 @@
+interface:
+  display_name: "CBK Code Backup"
+  short_description: "Back up changed repository files to a sibling snapshot"
+  default_prompt: "Use $cbk to back up files changed from the selected Git baseline into a timestamped sibling directory."

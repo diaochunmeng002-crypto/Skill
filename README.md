@@ -4,9 +4,24 @@ Personal collection of reusable Codex skills.
 
 ## Included skills
 
-- **ca** — static whole-program call-stack analysis from the main entry point.
-- **ce** — key-node code entry guide for learning a repository before tracing
-  its full call stack.
+- **ca — Code Analyze** — static whole-program call-stack analysis from the main
+  entry point.
+- **ce — Code Entry** — key-node code entry guide for learning a repository
+  before tracing its full call stack.
+- **cb — Code Breakpoint** — apply breakpoint manifests to a running Visual
+  Studio instance.
+- **cbp — Code Breakpoint Planner** — turn a debugging goal and analysis
+  sources into a breakpoint manifest.
+- **cd — Code Debug** — inspect startup entries and add an attach-friendly
+  `--debugwait` gate.
+- **cd2 — Code Debug Launch** — generate or update VS Code/Cursor F5 debugpy
+  launch configurations for Python modules.
+- **ch — Code How to Run** — generate a concise CLI, service, web, worker, or
+  Docker runbook.
+- **cbk — Code Backup** — copy files changed from a Git baseline into a
+  timestamped sibling backup directory.
+- **cm — Code Manual** — list personal skills from the Git catalog and mark
+  local installation status.
 
 ## Structure
 

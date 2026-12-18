@@ -1,0 +1,24 @@
+LLM Exchange Response
+Timestamp: 2026-12-18T21:15:31.101901+08:00
+Session: example_session
+Model: test-model
+Stream: False
+Status: pending
+
+## Raw response
+{
+  "id": "resp_001",
+  "model": "test-model",
+  "choices": [
+    {
+      "message": {
+        "role": "assistant",
+        "content": "The snippet prints hi."
+      },
+      "finish_reason": "stop"
+    }
+  ]
+}
+
+## Status
+success

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CLG — Code LLM Logging"
+  short_description: "Capture LLM exchanges and render request Markdown"
+  default_prompt: "Use $clg to add raw LLM input/output logging to this AI project, render request Markdown, and integrate the logger safely."

@@ -28,10 +28,11 @@ SKILL_META = {
     "cd": ("调试", "Code Debug", "分析启动入口并支持 --debugwait"),
     "cd2": ("调试", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
     "ch": ("运行", "Code How to Run", "生成项目的最短运行说明"),
+    "clg": ("日志", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
     "cbk": ("备份", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
     "cm": ("管理", "Code Manual", "列出 Git 仓库与本机 skill 状态"),
 }
-GROUP_ORDER = ("静态分析", "调试", "运行", "备份", "管理", "其他")
+GROUP_ORDER = ("静态分析", "调试", "运行", "日志", "备份", "管理", "其他")
 SKILL_ORDER = {name: index for index, name in enumerate(SKILL_META)}
 
 

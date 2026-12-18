@@ -1,0 +1,41 @@
+LLM Exchange Request
+Timestamp: 2026-12-18T21:15:31.101901+08:00
+Session: example_session
+Model: test-model
+Stream: True
+
+## Request payload
+{
+  "model": "test-model",
+  "stream": true,
+  "temperature": 0,
+  "timeout": 600,
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful code assistant.\nReply briefly."
+    },
+    {
+      "role": "user",
+      "content": "Explain this snippet:\n```python\nprint('hi')\n```"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call_001",
+          "type": "function",
+          "function": {
+            "name": "read_file",
+            "arguments": "{\"path\":\"demo.py\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Continue."
+    }
+  ]
+}

@@ -18,6 +18,8 @@ Personal collection of reusable Codex skills.
   launch configurations for Python modules.
 - **ch — Code How to Run** — generate a concise CLI, service, web, worker, or
   Docker runbook.
+- **clg — Code LLM Logging** — capture raw LLM input/output exchanges, render
+  readable request Markdown, and integrate the logger into an AI project.
 - **cbk — Code Backup** — copy files changed from a Git baseline into a
   timestamped sibling backup directory.
 - **cm — Code Manual** — list personal skills from the Git catalog and mark

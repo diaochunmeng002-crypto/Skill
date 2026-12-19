@@ -1,0 +1,4 @@
+interface:
+  display_name: "CT — Code Translator"
+  short_description: "Translate readable prose in TXT and Markdown to Chinese"
+  default_prompt: "Use $ct to translate suitable natural-language prose in TXT or Markdown into Simplified Chinese while preserving code, paths, and structure."

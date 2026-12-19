@@ -20,6 +20,8 @@ Personal collection of reusable Codex skills.
   Docker runbook.
 - **clg — Code LLM Logging** — capture raw LLM input/output exchanges, render
   readable request Markdown, and integrate the logger into an AI project.
+- **ct — Code Translator** — translate readable TXT/Markdown prose into
+  Simplified Chinese, writing sibling `_cn` files while preserving code.
 - **cbk — Code Backup** — copy files changed from a Git baseline into a
   timestamped sibling backup directory.
 - **cm — Code Manual** — list personal skills from the Git catalog and mark

@@ -21,20 +21,20 @@ for stream in (sys.stdout, sys.stderr):
 DEFAULT_REPO = "diaochunmeng002-crypto/Skill"
 DEFAULT_REF = "main"
 SKILL_META = {
-    "ca": ("静态分析", "Code Analyze", "从入口整理完整调用链"),
-    "ce": ("静态分析", "Code Entry", "找出阅读代码时应先看的关键结点"),
+    "ca": ("代码入口", "Code Analyze", "从入口整理完整调用链"),
+    "ce": ("代码入口", "Code Entry", "找出阅读代码时应先看的关键结点"),
+    "cd": ("代码入口", "Code Debug", "分析启动入口并支持 --debugwait"),
+    "ch": ("代码入口", "Code How to Run", "生成项目的最短运行说明"),
     "cb": ("调试", "Code Breakpoint", "根据断点清单操作 Visual Studio 断点"),
     "cbp": ("调试", "Code Breakpoint Planner", "根据目标和分析来源生成断点 manifest"),
-    "cd": ("调试", "Code Debug", "分析启动入口并支持 --debugwait"),
-    "cd2": ("调试", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
-    "ch": ("运行", "Code How to Run", "生成项目的最短运行说明"),
-    "clg": ("日志", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
-    "ct": ("翻译", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
-    "cbk": ("备份", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
-    "cs": ("同步", "Code Sync", "把当前 Skills 项目的本地 skills 同步到目标 Agent"),
-    "cm": ("管理", "Code Manual", "列出 Git 仓库与本机 skill 状态"),
+    "cdl": ("调试", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
+    "clg": ("开发辅助", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
+    "ct": ("开发辅助", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
+    "cbk": ("仓库管理", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
+    "cs": ("仓库管理", "Code Sync", "把当前 Skills 项目的本地 skills 同步到目标 Agent"),
+    "cm": ("仓库管理", "Code Manual", "列出 Git 仓库与本机 skill 状态"),
 }
-GROUP_ORDER = ("静态分析", "调试", "运行", "日志", "翻译", "备份", "同步", "管理", "其他")
+GROUP_ORDER = ("代码入口", "调试", "开发辅助", "仓库管理", "其他")
 SKILL_ORDER = {name: index for index, name in enumerate(SKILL_META)}
 
 
@@ -43,6 +43,20 @@ def default_skills_root() -> Path:
     if codex_home:
         return Path(codex_home).expanduser() / "skills"
     return Path.home() / ".codex" / "skills"
+
+
+def default_catalog_root() -> Path | None:
+    configured = os.environ.get("CM_CATALOG_ROOT")
+    if configured:
+        return Path(configured).expanduser()
+
+    repo_root = Path(__file__).resolve().parents[3]
+    if (
+        (repo_root / "AGENTS.md").is_file()
+        and (repo_root / "skills" / "cm" / "SKILL.md").is_file()
+    ):
+        return repo_root / "skills"
+    return None
 
 
 def read_frontmatter(skill_file: Path) -> dict[str, str]:
@@ -163,11 +177,15 @@ def fetch_github_catalog(
 
 
 def load_catalog(
-    catalog_root: Path | None, repo: str, ref: str, timeout: float, offline: bool
+    catalog_root: Path | None,
+    repo: str,
+    ref: str,
+    timeout: float,
+    refresh: bool,
 ) -> tuple[dict[str, str], bool, str | None]:
-    if catalog_root is not None:
+    if not refresh and catalog_root is not None:
         return collect_local_skills(catalog_root.expanduser()), True, None
-    if offline:
+    if not refresh:
         return {}, False, None
     catalog, error = fetch_github_catalog(repo, ref, timeout)
     return catalog, error is None, error
@@ -180,7 +198,10 @@ def skill_group(name: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="List Git and local personal Codex skills in grouped form."
+        description=(
+            "List personal Codex skills from local data; use --refresh to fetch "
+            "the GitHub catalog."
+        )
     )
     parser.add_argument(
         "--root",
@@ -191,12 +212,28 @@ def main() -> int:
     parser.add_argument(
         "--catalog-root",
         type=Path,
-        help="local directory used instead of the GitHub catalog",
+        default=default_catalog_root(),
+        help=(
+            "local skills catalog (defaults to CM_CATALOG_ROOT, then the "
+            "current Skills repository when available)"
+        ),
     )
     parser.add_argument("--repo", default=DEFAULT_REPO, help="GitHub owner/repository")
     parser.add_argument("--ref", default=DEFAULT_REF, help="Git branch or tag")
-    parser.add_argument("--timeout", type=float, default=6.0)
-    parser.add_argument("--offline", action="store_true", help="skip GitHub lookup")
+    parser.add_argument(
+        "--timeout", type=float, default=6.0, help="GitHub request timeout in seconds"
+    )
+    network = parser.add_mutually_exclusive_group()
+    network.add_argument(
+        "--refresh",
+        action="store_true",
+        help="explicitly fetch the Git catalog from GitHub",
+    )
+    network.add_argument(
+        "--offline",
+        action="store_true",
+        help="compatibility flag; local-only lookup is already the default",
+    )
     arguments = parser.parse_args()
 
     local = collect_local_skills(arguments.root.expanduser())
@@ -205,7 +242,7 @@ def main() -> int:
         arguments.repo,
         arguments.ref,
         arguments.timeout,
-        arguments.offline,
+        arguments.refresh,
     )
 
     names = sorted(

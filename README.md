@@ -14,7 +14,7 @@ Personal collection of reusable Codex skills.
   sources into a breakpoint manifest.
 - **cd — Code Debug** — inspect startup entries and add an attach-friendly
   `--debugwait` gate.
-- **cd2 — Code Debug Launch** — generate or update VS Code/Cursor F5 debugpy
+- **cdl — Code Debug Launch** — generate or update VS Code/Cursor F5 debugpy
   launch configurations for Python modules.
 - **ch — Code How to Run** — generate a concise CLI, service, web, worker, or
   Docker runbook.

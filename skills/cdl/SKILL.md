@@ -1,11 +1,11 @@
 ---
-name: cd2
-description: Generate or update VS Code or Cursor debugpy launch configurations for Python projects so F5 starts the correct module entry instead of a bare __main__.py script. Use when the user says "cd2", "code debug launch", "launch.json", or asks for F5 debugging. Pair with cd when both attach and F5 workflows are needed. Do not insert debug waits or debugpy listeners into product code unless explicitly requested.
+name: cdl
+description: Generate or update VS Code or Cursor debugpy launch configurations for Python projects so F5 starts the correct module entry instead of a bare __main__.py script. Use when the user says "cdl", "code debug launch", "launch.json", or asks for F5 debugging. Pair with cd when both attach and F5 workflows are needed. Do not insert debug waits or debugpy listeners into product code unless explicitly requested.
 metadata:
   short-description: Configure F5 debugpy launches for Python
 ---
 
-# CD2: Code Debug Launch
+# CDL: Code Debug Launch
 
 Create or update the IDE launch configuration and a short startup guide for
 debugging a Python project from VS Code or Cursor with F5.
@@ -15,7 +15,7 @@ debugging a Python project from VS Code or Cursor with F5.
 | Skill | Main mechanism | Typical environment | Product-code change |
 |---|---|---|---|
 | `cd` | Start in terminal, then attach | Any debugger with attach support | Add `--debugwait` |
-| `cd2` | `debugpy` plus `launch.json` | VS Code / Cursor F5 | Usually only `.vscode`; optional `__main__.py` guard |
+| `cdl` | `debugpy` plus `launch.json` | VS Code / Cursor F5 | Usually only `.vscode`; optional `__main__.py` guard |
 
 Do not use a `program` entry pointing at `./__main__.py` when an importable
 package module exists.
@@ -56,7 +56,7 @@ package module exists.
 5. Write a concise startup report:
 
    ```text
-   <workspace>/study/cd2_yyyyMMdd_HHmmss.txt
+   <workspace>/study/cdl_yyyyMMdd_HHmmss.txt
    ```
 
 6. Tell the user how to start the debugger both in the report and in the chat.
@@ -104,7 +104,7 @@ unless the user explicitly requests it.
 ## Report Template
 
 ```text
-<Project> IDE 调试启动 (CD2)
+<Project> IDE 调试启动 (CDL)
 工作目录：<workspace root>
 调试入口：<module>（依据：<manifest/source path>）
 

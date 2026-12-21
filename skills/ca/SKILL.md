@@ -1,22 +1,22 @@
 ---
 name: ca
-description: Static code analysis from the main entry point to produce a readable whole-program call stack. Use when the user says ca, code analyze, 静态分析调用栈, 从 main 入口分析, 整理调用链, or asks to output ca_年月日时分秒.txt.
+description: Static code analysis from the main entry point to produce a readable whole-program call stack in study/. Use when the user says ca, code analyze, 静态分析调用栈, 从 main 入口分析, 整理调用链, or asks to output ca_年月日时分秒.txt.
 ---
 
 # CA: Code Analyze
 
 ## Purpose
 
-Analyze code statically from the program entry point, merge and optimize the discovered call flow, and write a readable call stack summary to the workspace root as:
+Analyze code statically from the program entry point, merge and optimize the discovered call flow, and write a readable call stack summary under `<workspace>/study/` as:
 
 ```text
-ca_yyyyMMdd_HHmmss.txt
+<workspace>/study/ca_yyyyMMdd_HHmmss.txt
 ```
 
 Example:
 
 ```text
-ca_20260605_193000.txt
+study/ca_20260605_193000.txt
 ```
 
 ## Workflow
@@ -67,7 +67,8 @@ ca_20260605_193000.txt
      when the preceding items use `->` instead of a stack-style node.
 
 5. Write the final output file:
-   - Use the workspace root.
+   - Use `<workspace>/study/`.
+   - Create `study/` when it does not exist.
    - Filename format must be `ca_yyyyMMdd_HHmmss.txt`.
    - Include a final note section explaining what the static analysis can prove and what requires runtime trace/debugger evidence.
 

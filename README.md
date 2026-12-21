@@ -24,6 +24,8 @@ Personal collection of reusable Codex skills.
   Simplified Chinese, writing sibling `_cn` files while preserving code.
 - **cbk — Code Backup** — copy files changed from a Git baseline into a
   timestamped sibling backup directory.
+- **cs — Code Sync** — synchronize this Skills repository's local skills into
+  Codex or Cursor after a single preflight confirmation.
 - **cm — Code Manual** — list personal skills from the Git catalog and mark
   local installation status.
 

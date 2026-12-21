@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS — Code Sync"
+  short_description: "Sync this Skills repository into a target agent"
+  default_prompt: "Use $cs to verify this Skills project, inspect the target agent, and sync the selected local skills after one confirmation."

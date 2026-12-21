@@ -21,20 +21,26 @@ for stream in (sys.stdout, sys.stderr):
 DEFAULT_REPO = "diaochunmeng002-crypto/Skill"
 DEFAULT_REF = "main"
 SKILL_META = {
-    "ca": ("代码入口", "Code Analyze", "从入口整理完整调用链"),
-    "ce": ("代码入口", "Code Entry", "找出阅读代码时应先看的关键结点"),
-    "cd": ("代码入口", "Code Debug", "分析启动入口并支持 --debugwait"),
-    "ch": ("代码入口", "Code How to Run", "生成项目的最短运行说明"),
-    "cb": ("调试", "Code Breakpoint", "根据断点清单操作 Visual Studio 断点"),
-    "cbp": ("调试", "Code Breakpoint Planner", "根据目标和分析来源生成断点 manifest"),
-    "cdl": ("调试", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
-    "clg": ("开发辅助", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
-    "ct": ("开发辅助", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
-    "cbk": ("仓库管理", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
-    "cs": ("仓库管理", "Code Sync", "把当前 Skills 项目的本地 skills 同步到目标 Agent"),
-    "cm": ("仓库管理", "Code Manual", "列出 Git 仓库与本机 skill 状态"),
+    "ca": ("Code Entry (代码入口)", "Code Analyze", "从入口整理完整调用链"),
+    "ce": ("Code Entry (代码入口)", "Code Entry", "找出阅读代码时应先看的关键结点"),
+    "cd": ("Code Entry (代码入口)", "Code Debug", "分析启动入口并支持 --debugwait"),
+    "ch": ("Code Entry (代码入口)", "Code How to Run", "生成项目的最短运行说明"),
+    "cb": ("Debugging (调试)", "Code Breakpoint", "根据断点清单操作 Visual Studio 断点"),
+    "cbp": ("Debugging (调试)", "Code Breakpoint Planner", "根据目标和分析来源生成断点 manifest"),
+    "cdl": ("Debugging (调试)", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
+    "clg": ("Development Support (开发辅助)", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
+    "ct": ("Development Support (开发辅助)", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
+    "cbk": ("Repository Management (仓库管理)", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
+    "cs": ("Repository Management (仓库管理)", "Code Sync", "把当前 Skills 项目的本地 skills 同步到目标 Agent"),
+    "cm": ("Repository Management (仓库管理)", "Code Manual", "列出 Git 仓库与本机 skill 状态"),
 }
-GROUP_ORDER = ("代码入口", "调试", "开发辅助", "仓库管理", "其他")
+GROUP_ORDER = (
+    "Code Entry (代码入口)",
+    "Debugging (调试)",
+    "Development Support (开发辅助)",
+    "Repository Management (仓库管理)",
+    "其他",
+)
 SKILL_ORDER = {name: index for index, name in enumerate(SKILL_META)}
 
 

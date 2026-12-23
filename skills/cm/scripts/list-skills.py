@@ -27,7 +27,7 @@ SKILL_META = {
     "ch": ("Code Entry (代码入口)", "Code How to Run", "生成项目的最短运行说明"),
     "cb": ("Debugging (调试)", "Code Breakpoint", "根据断点清单操作 Visual Studio 断点"),
     "cbp": ("Debugging (调试)", "Code Breakpoint Planner", "根据目标和分析来源生成断点 manifest"),
-    "cdl": ("Debugging (调试)", "Code Debug Launch", "生成或更新 VS Code/Cursor F5 debugpy 配置"),
+    "cdl": ("Debugging (调试)", "Code Debug Launch", "生成 Visual Studio Python F5 启动适配器"),
     "clg": ("Development Support (开发辅助)", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
     "ct": ("Development Support (开发辅助)", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
     "cbk": ("Repository Management (仓库管理)", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),

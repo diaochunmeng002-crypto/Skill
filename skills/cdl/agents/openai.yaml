@@ -1,4 +1,4 @@
 interface:
   display_name: "CDL"
-  short_description: "Add VS Code/Cursor F5 launch.json for Python module entries"
-  default_prompt: "Use $cdl to add or update .vscode/launch.json for F5 debugging with python -m, fix __main__ entry if needed, and write study/cdl_*.txt with startup steps."
+  short_description: "Generate Visual Studio Python F5 startup adapters"
+  default_prompt: "Use $cdl to resolve this Python project's real entry, generate study/cdl_startup.py when needed for Visual Studio 2022/2026 F5 debugging, and write study/cdl_*.txt with Startup Item steps."

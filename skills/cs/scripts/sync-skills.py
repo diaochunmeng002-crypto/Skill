@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -177,13 +176,25 @@ def discover_source_skills(repo_root: Path) -> dict[str, Path]:
     return result
 
 
+def discover_target_skills(target_root: Path) -> set[str]:
+    if not target_root.is_dir():
+        return set()
+    return {
+        directory.name
+        for directory in target_root.iterdir()
+        if directory.is_dir()
+        and not directory.name.startswith(".")
+        and (directory / "SKILL.md").is_file()
+    }
+
+
 def plan_sync(
     repo_root: Path,
     agent: str,
     scope: str,
     target_root: Path,
     requested_skills: list[str],
-) -> tuple[list[SkillPlan], str]:
+) -> tuple[list[SkillPlan], str, list[str]]:
     sources = discover_source_skills(repo_root)
     names = requested_skills or sorted(sources)
     unknown = sorted(set(names) - set(sources))
@@ -243,6 +254,7 @@ def plan_sync(
             }
         )
 
+    orphan_skills = sorted(discover_target_skills(target_root) - set(sources))
     fingerprint_payload = {
         "agent": agent,
         "scope": scope,
@@ -257,7 +269,7 @@ def plan_sync(
             separators=(",", ":"),
         ).encode("utf-8")
     ).hexdigest()
-    return plans, fingerprint
+    return plans, fingerprint, orphan_skills
 
 
 def print_plan(
@@ -267,8 +279,9 @@ def print_plan(
     target_root: Path,
     plans: list[SkillPlan],
     fingerprint: str,
+    orphan_skills: list[str],
 ) -> None:
-    print("CS — Code Sync")
+    print("CS — 预检（尚未同步）")
     print(f"Skills 项目：{repo_root}")
     print(f"目标 Agent：{agent}（{scope}）")
     print(f"目标目录：{target_root}")
@@ -295,8 +308,14 @@ def print_plan(
                 print(f"  - {plan.name}")
         print()
 
+    if orphan_skills:
+        print("目标中存在但仓库中不存在的 skills（不会自动删除）：")
+        for name in orphan_skills:
+            print(f"  - {name}")
+        print()
+
     print(f"Plan ID：{fingerprint}")
-    print("预检未修改任何文件。用户确认后，使用 --apply --plan-id 执行。")
+    print("当前未修改任何文件，尚未同步。明确确认后才会执行 --apply --plan-id。")
 
 
 def copy_source(source: Path, destination: Path) -> None:
@@ -311,6 +330,22 @@ def copy_source(source: Path, destination: Path) -> None:
         return ignored_names
 
     shutil.copytree(source, destination, ignore=ignore)
+
+
+def restore_inherited_permissions(stage_root: Path) -> None:
+    if os.name != "nt":
+        return
+    result = subprocess.run(
+        ["icacls", str(stage_root), "/reset", "/T", "/C"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeError(
+            f"错误：无法恢复暂存目录的继承权限：{detail or stage_root}"
+        )
 
 
 def apply_plan(
@@ -334,14 +369,14 @@ def apply_plan(
     updated = 0
 
     for plan in changed:
-        stage_root = Path(
-            tempfile.mkdtemp(prefix=f".{plan.name}.cs-stage-", dir=str(target_root.parent))
-        )
+        stage_root = target_root / f".{plan.name}.cs-stage-{uuid.uuid4().hex}"
+        stage_root.mkdir()
         stage_skill = stage_root / plan.name
         backup = target_root.parent / f".{plan.name}.cs-backup-{uuid.uuid4().hex}"
         moved_existing = False
         try:
             copy_source(plan.source, stage_skill)
+            restore_inherited_permissions(stage_root)
             if digest_mapping(snapshot(stage_skill)) != plan.source_digest:
                 raise RuntimeError(f"错误：暂存副本校验失败：{plan.name}")
 
@@ -404,7 +439,7 @@ def main() -> int:
             arguments.scope,
             arguments.target_root,
         )
-        plans, fingerprint = plan_sync(
+        plans, fingerprint, orphan_skills = plan_sync(
             repo_root,
             agent,
             arguments.scope,
@@ -433,6 +468,7 @@ def main() -> int:
             target_root,
             plans,
             fingerprint,
+            orphan_skills,
         )
         return 0
     except Exception as error:

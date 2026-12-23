@@ -1,6 +1,6 @@
 ---
 name: cs
-description: Synchronize skills from the current Skills repository into a target agent such as Codex or Cursor. Use when the user says "cs", "code sync", asks to install or update this repository's local skills in an agent, or wants a batch sync plan. Require this Skills repository, use only the local checkout without network refresh, and apply changes only after one explicit confirmation.
+description: Preflight and synchronize skills from the current Skills repository into a target agent such as Codex or Cursor. Use when the user says "cs", "code sync", asks to install or update this repository's local skills in an agent, or wants a batch sync plan. Require this Skills repository, use only the local checkout without network refresh, make the initial cs invocation read-only, and apply changes only after one explicit confirmation.
 metadata:
   short-description: Sync this Skills repo into an agent
 ---
@@ -64,13 +64,16 @@ The script is:
 scripts/sync-skills.py
 ```
 
-### 1. Preflight only
+### 1. Preflight only — do not sync yet
 
 Show the plan without modifying files:
 
 ```powershell
 python scripts/sync-skills.py --agent cursor --scope user
 ```
+
+Never add `--apply` to the initial `cs` invocation. Invoking `cs` is a request
+for this preflight, not confirmation to write files.
 
 Select individual skills with repeated `--skill`:
 
@@ -87,10 +90,14 @@ Preflight:
 - verifies the repository identity and layout;
 - lists install, update, and already-identical skills;
 - reports source file changes and target-only files for updates;
+- reports installed skills absent from the repository without deleting them;
 - returns a deterministic `Plan ID`;
 - writes nothing.
 
 ### 2. One confirmation
+
+The reply after preflight must start with `CS 预检：尚未同步`. Do not describe
+skills as installed or updated until `--apply` succeeds.
 
 Present the complete plan to the user once:
 
@@ -102,6 +109,9 @@ Present the complete plan to the user once:
 
 Do not ask once per skill. The user's explicit confirmation covers the complete
 plan.
+
+Do not treat the initial `cs` invocation as that confirmation. Wait for the
+user's reply after seeing the plan.
 
 ### 3. Apply
 
@@ -122,6 +132,7 @@ The script:
 - recomputes the complete plan;
 - refuses to write if the Plan ID has changed;
 - stages each skill beside the target;
+- restores inherited permissions on Windows staging directories;
 - verifies staged content;
 - atomically replaces changed skill directories;
 - preserves unrelated target skills;
@@ -133,6 +144,8 @@ The script:
 - Existing target directory equals source: no-op.
 - Existing target directory differs: synchronize to the exact source tree.
 - Target-only files are removed during an update; preflight shows their count.
+- Entire target skills absent from the repository are reported as warnings and
+  are never removed automatically.
 - `__pycache__`, `.pyc`, `.pyo`, `.DS_Store`, and `Thumbs.db` are ignored.
 - The source skill directory is never modified.
 

@@ -280,8 +280,12 @@ def print_plan(
     plans: list[SkillPlan],
     fingerprint: str,
     orphan_skills: list[str],
+    force: bool = False,
 ) -> None:
-    print("CS — 预检（尚未同步）")
+    if force:
+        print("CS — 强制同步（预检后立即应用）")
+    else:
+        print("CS — 预检（尚未同步）")
     print(f"Skills 项目：{repo_root}")
     print(f"目标 Agent：{agent}（{scope}）")
     print(f"目标目录：{target_root}")
@@ -315,7 +319,10 @@ def print_plan(
         print()
 
     print(f"Plan ID：{fingerprint}")
-    print("当前未修改任何文件，尚未同步。明确确认后才会执行 --apply --plan-id。")
+    if force:
+        print("将立即执行同步；孤立 skills 仍只提示，不会自动删除。")
+    else:
+        print("当前未修改任何文件，尚未同步。明确确认后才会执行 --apply --plan-id。")
 
 
 def copy_source(source: Path, destination: Path) -> None:
@@ -423,7 +430,14 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help="skill name to sync; repeat for multiple skills; omit for all",
     )
-    parser.add_argument("--apply", action="store_true")
+    execution = parser.add_mutually_exclusive_group()
+    execution.add_argument("--apply", action="store_true")
+    execution.add_argument(
+        "-f",
+        "--force",
+        action="store_true",
+        help="print the plan and apply it immediately without a second confirmation",
+    )
     parser.add_argument("--plan-id")
     return parser.parse_args()
 
@@ -446,6 +460,29 @@ def main() -> int:
             target_root,
             arguments.skill,
         )
+
+        if arguments.force:
+            if arguments.plan_id:
+                raise RuntimeError("错误：--force 不能与 --plan-id 同时使用。")
+            print_plan(
+                repo_root,
+                agent,
+                arguments.scope,
+                target_root,
+                plans,
+                fingerprint,
+                orphan_skills,
+                force=True,
+            )
+            sys.stdout.flush()
+            installed, updated, same = apply_plan(
+                target_root,
+                plans,
+                fingerprint,
+                fingerprint,
+            )
+            print(f"同步完成：安装 {installed}，更新 {updated}，已一致 {same}。")
+            return 0
 
         if arguments.apply:
             if not arguments.plan_id:

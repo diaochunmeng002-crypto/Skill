@@ -1,4 +1,4 @@
 interface:
   display_name: "CS — Code Sync"
-  short_description: "Preflight, confirm, then sync skills to an agent"
-  default_prompt: "Use $cs to inspect this Skills project and the target agent, show a read-only sync preflight, and wait for my confirmation before applying it."
+  short_description: "Preflight or force-sync skills to an agent"
+  default_prompt: "Use $cs to inspect this Skills project and the target agent, show a read-only sync preflight, and wait for my confirmation before applying it; use --force only if I explicitly write -f or --force."

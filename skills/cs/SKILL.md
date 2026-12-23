@@ -1,6 +1,6 @@
 ---
 name: cs
-description: Preflight and synchronize skills from the current Skills repository into a target agent such as Codex or Cursor. Use when the user says "cs", "code sync", asks to install or update this repository's local skills in an agent, or wants a batch sync plan. Require this Skills repository, use only the local checkout without network refresh, make the initial cs invocation read-only, and apply changes only after one explicit confirmation.
+description: Preflight and synchronize skills from the current Skills repository into a target agent such as Codex or Cursor. Use when the user says "cs", "code sync", asks to install or update this repository's local skills in an agent, or wants a batch sync plan. Require this Skills repository, use only the local checkout without network refresh, make ordinary cs invocations read-only, and allow -f/--force only when the user explicitly requests one-shot synchronization.
 metadata:
   short-description: Sync this Skills repo into an agent
 ---
@@ -138,6 +138,21 @@ The script:
 - preserves unrelated target skills;
 - reports installed, updated, and unchanged counts.
 
+### One-shot force mode
+
+Only when the user explicitly writes `cs -f` or `cs --force`, treat that
+invocation itself as confirmation to synchronize immediately:
+
+```powershell
+python scripts/sync-skills.py --agent codex --scope user --force
+```
+
+The script still prints the complete plan and orphan-skill warnings, then
+applies it in the same process using the freshly computed Plan ID. It never
+deletes entire orphan skills. Do not infer `-f/--force` from ordinary wording
+such as "go", "ok", or "确认"; ordinary `cs` remains preflight-only until the
+user confirms the displayed plan.
+
 ## Update Semantics
 
 - Missing target directory: install the full source skill tree.
@@ -169,6 +184,7 @@ local repository has been updated.
 - Do not touch target skills that are not selected in the current plan.
 - Do not auto-commit or push either repository.
 - Do not bypass a changed Plan ID.
+- Do not use `--force` unless the user explicitly included `-f` or `--force`.
 - Do not create symlinks; copy files by default.
 - Prefer `user` scope unless the user explicitly requests project-local
   installation.

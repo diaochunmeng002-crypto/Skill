@@ -40,7 +40,45 @@ separate adapters for different Visual Studio versions.
      python <cd-skill-dir>/scripts/scan_python_entries.py <project-root>
      ```
 
-3. Generate a startup adapter from this skill's directory when the canonical
+3. Run the mandatory **Environment Readiness Gate** before generating the
+   report:
+   - Identify the interpreter Visual Studio will actually run. Prefer an
+     existing project-local environment such as `.venv/Scripts/python.exe` on
+     Windows or `.venv/bin/python` on POSIX. A `python` found on `PATH` is only
+     provisional evidence; the Visual Studio-selected interpreter is
+     authoritative.
+   - Run the bundled checker with the target interpreter:
+
+     ```text
+     python scripts/check_vs_python_env.py <project-root>
+     python scripts/check_vs_python_env.py <project-root> --python <interpreter> --extra dev
+     ```
+
+   - If runtime dependencies are missing and the project already has a
+     `.venv`, install the project only into that environment:
+
+     ```text
+     <project>/.venv/Scripts/python.exe -m pip install -e <project>
+     ```
+
+     Use `.venv/bin/python` instead on POSIX. If no project environment exists,
+     create `.venv` first, install `-e <project>` into it, and instruct the user
+     to select that interpreter in Visual Studio.
+   - Do not silently install a project into a shared/global Python that already
+     serves other projects. Package resolver upgrades can break pinned tools.
+     Modify a shared interpreter only when the user explicitly chooses it and
+     accepts the dependency impact.
+   - Re-run the checker after installation. In a real console, also run the
+     generated adapter with `--help` using the target interpreter when the
+     entry supports it; a non-console runner may be unsuitable for TUI packages
+     such as `prompt_toolkit`.
+   - Report F5 as ready only when the checker passes for the interpreter
+     selected in Visual Studio and the console smoke check succeeds. Otherwise
+     say `启动文件已生成，运行环境尚未就绪`, name the exact interpreter and
+     missing dependencies, and give the next command. Creating `.venv` is not
+     enough: the user must select its interpreter in Visual Studio.
+
+4. Generate a startup adapter from this skill's directory when the canonical
    entry is a package module or console script:
 
    ```text
@@ -60,10 +98,13 @@ separate adapters for different Visual Studio versions.
      Inspect it first; use `--force` only when the user explicitly wants it
      replaced.
 
-4. Explain how to make Visual Studio run the file:
+5. Explain how to make Visual Studio run the file:
    - Install the **Python development** workload and open the solution or folder.
    - Select the project's active Python environment or virtual environment and
-     install its dependencies.
+     install its dependencies. When a project `.venv` is used, explicitly
+     verify that Visual Studio's active environment points to its interpreter;
+     opening the folder alone does not switch away from a previously selected
+     global interpreter.
    - For a `.pyproj` project, the startup file must belong to the project. If it
      is not visible in Solution Explorer, add the generated file as an existing
      item. Do not rewrite `.pyproj` automatically unless the user asks.
@@ -74,7 +115,7 @@ separate adapters for different Visual Studio versions.
    - Do not configure `debugpy.listen`, `ptvsd`, or an attach wait for normal
      F5. Those belong to a different workflow.
 
-5. Account for environment and arguments:
+6. Account for environment and arguments:
    - Do not hardcode interpreter paths or virtual-environment paths in the
      startup adapter.
    - Command-line arguments are supplied by Visual Studio Project Properties
@@ -83,7 +124,7 @@ separate adapters for different Visual Studio versions.
      configuration. Use the project's documented loader or configure Debug
      Environment Variables if the application requires them.
 
-6. Write a concise setup report:
+7. Write a concise setup report:
 
    ```text
    <workspace>/study/cdl_yyyyMMdd_HHmmss.txt
@@ -119,10 +160,12 @@ while the project uses this Visual Studio startup configuration.
 [已生成/已核对]
 - 启动文件：<path>
 - 入口类型：<module / callable / direct script>
+- 目标解释器：<path>
+- 环境检查：<environment_ready=True/False；缺失依赖或未验证原因>
 
 [在 Visual Studio 2022/2026 中启动]
 1. 打开包含 `.pyproj` 的解决方案，或使用 Open Folder 打开项目根目录。
-2. 选择项目使用的 Python 环境并安装依赖。
+2. 选择环境检查通过的项目 Python 环境；使用项目 `.venv` 时必须确认活动环境确实指向该解释器。
 3. 如果使用 `.pyproj`，确认启动文件已加入项目。
 4. 在 Solution Explorer 中右键启动文件，选择 Set as Startup Item。
 5. 按 F5。
@@ -150,3 +193,9 @@ Omit sections that do not apply.
 - Prefer a direct existing entry file when it is already canonical; generate
   `study/cdl_startup.py` only when a wrapper adds real value.
 - Keep the generated adapter minimal and idempotent.
+- Do not claim the environment is ready from `py_compile` alone. Check package
+  metadata in the target interpreter and distinguish "adapter generated" from
+  "F5 environment verified".
+- Do not make the adapter re-exec a different interpreter to hide a Visual
+  Studio environment mismatch; that would change debugging behavior and
+  detach the debugger.

@@ -1,31 +1,71 @@
 ---
 name: ca
-description: Static code analysis with two explicit modes. Use ca map for a breadth-first key-node reading guide and ca callstack for an ordered static call stack from the main entry. Bare ca defaults to callstack; treat legacy ce requests as ca map. Use for code maps, key nodes, call stacks, mainline flow, and execution order without modifying product code.
+description: Static comprehensive code analysis from the main entry point. One ca invocation performs one shared analysis and generates a key-node reading map, a detailed static call stack, and a coarse-grained Mermaid structure and sequence diagram as timestamped files in study/. Use for ca, code analyze, code maps, call stacks, architecture diagrams, or legacy ce requests. Do not modify product code.
 metadata:
-  short-description: Build a code map or static call stack
+  short-description: Generate code map, call stack, and diagrams
 ---
 
 # CA: Code Analyze
 
-## Modes
+## Invocation
 
-| Command | Purpose | Default output |
-|---|---|---|
-| `ca map` | Build a breadth-first reading guide of key repo nodes | `study/ca_map_yyyyMMdd_HHmmss.txt` |
-| `ca callstack` | Trace and organize the static call flow from the main entry | `study/ca_callstack_yyyyMMdd_HHmmss.txt` |
+Use the skill with the single invocation:
 
-Mode resolution:
+```text
+ca
+```
 
-- Explicit `map`, 代码地图, 关键结点, 先看哪里, 架构入口 -> `map`.
-- Explicit `callstack`, 调用链, 调用栈, 主流程, 执行顺序, 从入口展开 -> `callstack`.
-- Bare `ca` with no directional wording -> `callstack`, preserving previous CA
-  behavior.
-- Legacy `ce` or Code Entry requests -> `map`.
+Do not require formal subcommands such as `ca map`, `ca callstack`, or
+`ca diagram`. Those concepts are internal report sections, not user-facing mode
+switches.
 
-Do not produce both reports in one run unless the user explicitly asks for both.
-These are static analyses; neither mode edits product code.
+Every ordinary `ca` performs one shared analysis and writes all three files
+with the same local timestamp:
 
-## Workflow: ca map
+```text
+study/ca_map_<stamp>.txt
+study/ca_callstack_<stamp>.txt
+study/ca_diagram_<stamp>.md
+```
+
+If the user explicitly asks in natural language for only one artifact, such as
+"只要调用栈" or "只画结构图", honor that narrow request. This is a per-request
+scope restriction, not a required command syntax.
+
+Legacy `ce` or Code Entry requests are treated as ordinary `ca` requests.
+These are static analyses; CA does not edit product code.
+
+## Shared Analysis
+
+1. Identify the workspace root and likely canonical entry:
+   - prefer explicit user input;
+   - inspect manifests, console scripts, `__main__.py`, common entry files, and
+     README run commands;
+   - do not read or edit files whose name or path contains `test` unless the
+     user directly asks.
+
+2. Build one shared evidence set before writing reports:
+   - coarse components and dependency edges;
+   - 8-15 key nodes that unlock broad areas of the repository;
+   - the ordered static call flow from the canonical entry;
+   - state transitions, important loops, branches, and external boundaries.
+
+3. Reuse that evidence for every output:
+   - map nodes should agree with diagram components;
+   - diagram edges should not contradict the call stack;
+   - sequence participants should come from the same components and main flow;
+   - mark dynamic, reflected, plugin, async, or thread-dependent behavior as
+     inferred rather than source-confirmed.
+
+4. Write all three files under `<workspace>/study/` using the same stamp:
+   - create `study/` when absent;
+   - use local time in `yyyyMMdd_HHmmss`;
+   - do not overwrite existing reports;
+   - honor an explicit alternative output directory from the user.
+
+5. Report the three generated paths and any unavailable or inferred diagrams.
+
+## Reading Map Report
 
 1. Find the project type and entry hints using minimal reads:
    - prefer explicit user context;
@@ -48,14 +88,11 @@ These are static analyses; neither mode edits product code.
    - each node gets one short explanation and one exact source link;
    - do not expand full call order. This mode is a reading map, not a call stack.
 
-4. Write under `<workspace>/study/`:
+4. Write to:
 
    ```text
-   ca_map_yyyyMMdd_HHmmss.txt
+   study/ca_map_<stamp>.txt
    ```
-
-   Create `study/` when needed, use the current local time, and do not overwrite
-   an existing report. Honor an explicit output path.
 
 5. Use this report structure:
 
@@ -89,7 +126,7 @@ Map link order:
 2. `relative/path` when lines are uncertain;
 3. a URL when the node is defined by external config or documentation.
 
-## Workflow: ca callstack
+## Static Call Stack Report
 
 1. Identify the workspace root and likely entry point:
    - Prefer explicit user input if provided.
@@ -139,10 +176,11 @@ Map link order:
 5. Write the final output file:
    - Use `<workspace>/study/`.
    - Create `study/` when it does not exist.
-   - Filename format must be `ca_callstack_yyyyMMdd_HHmmss.txt`.
+   - Filename format must be `ca_callstack_<stamp>.txt`, using the same
+     timestamp as the map and diagram files.
    - Include a final note section explaining what the static analysis can prove and what requires runtime trace/debugger evidence.
 
-## Output Format: ca callstack
+## Static Call Stack Format
 
 Use this structure:
 
@@ -169,7 +207,7 @@ Use this structure:
   - ...
 ```
 
-## Scope Control: ca callstack
+## Call Stack Scope
 
 Default behavior (完全展开):
 - Expand the repository's own code along the main entry -> mainline path.
@@ -189,6 +227,69 @@ If the user asks for "完全展开":
   - `langgraph`: `StateGraph(...)`, `add_node/add_edge/add_conditional_edges`, `compile`, `ToolNode(...)`, `app.invoke(...)`
   - `langchain/openai`: `ChatOpenAI(...)`, `bind_tools(...)`, `model.invoke(...)`
 - When a third-party call is important, include it as a single leaf line with a short note, but do not enumerate internal frames/line numbers.
+
+## Diagram Report
+
+Write `<workspace>/study/ca_diagram_<stamp>.md` from the same shared analysis.
+It contains both coarse diagrams:
+
+````markdown
+# CA DIAGRAM <stamp>
+
+生成时间：<yyyy-MM-dd HH:mm:ss timezone>
+工作区：<workspace root>
+基线提交：<git commit or "not a git repository">
+
+## 结构图
+
+```mermaid
+flowchart LR
+    CLI["CLI"] -->|构造| CORE["Core"]
+    CORE -->|调用| LLM["LLM"]
+    CORE -->|调度| TOOLS["Tools"]
+    TOOLS -->|读写| REPO["Repository"]
+```
+
+## 时序图
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant CLI
+    participant CORE as Core
+    participant LLM
+    participant TOOLS as Tools
+
+    U->>CLI: 输入请求
+    CLI->>CORE: 构造运行上下文
+    loop Agent 循环
+        CORE->>LLM: 请求模型
+        LLM-->>CORE: 返回工具调用
+        CORE->>TOOLS: 执行工具
+        TOOLS-->>CORE: 返回结果
+    end
+```
+
+## 备注
+- 本图由静态源码推导，不等同于运行时 trace。
+````
+
+Diagram constraints:
+
+- The diagram is coarse-grained and uses the same components and main flow as
+  the map and call stack. Do not independently rescan the project.
+- Structure diagram: normally 5-12 components and no more than about 20 edges.
+  Label important edge actions, and fold third-party libraries to integration
+  boundaries.
+- Sequence diagram: normally 5-8 participants. Show the representative main
+  path, important loop, and critical success/failure branch instead of every
+  helper call.
+- Do not expand every class or function.
+- Async ordering, threads, callbacks, reflection, plugins, and dynamic dispatch
+  are static inference; mark uncertain ordering explicitly.
+- If one diagram cannot be derived confidently, still create the report with a
+  short "未确认" note instead of inventing edges or timing.
 
 ## Style Rules
 

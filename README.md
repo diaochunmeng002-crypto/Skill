@@ -4,8 +4,8 @@ Personal collection of reusable Codex skills.
 
 ## Included skills
 
-- **ca — Code Analyze** — generate a breadth-first code map with `ca map`, or
-  trace the static mainline call stack with `ca callstack`.
+- **ca — Code Analyze** — perform one analysis and generate a reading map,
+  static call stack, structure diagram, and sequence diagram.
 - **cb — Code Breakpoint** — apply breakpoint manifests to a running Visual
   Studio instance.
 - **cbp — Code Breakpoint Planner** — turn a debugging goal and analysis

@@ -30,7 +30,7 @@ their local installation status.
 
    ```text
    静态分析
-     [已装] CA(Code Analyze) — 生成代码阅读地图或静态调用栈
+     [已装] CA(Code Analyze) — 一次分析生成阅读地图、调用栈、结构图和时序图
    ```
 
 6. Use these status markers:

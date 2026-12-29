@@ -21,7 +21,7 @@ for stream in (sys.stdout, sys.stderr):
 DEFAULT_REPO = "diaochunmeng002-crypto/Skill"
 DEFAULT_REF = "main"
 SKILL_META = {
-    "ca": ("Code Entry (代码入口)", "Code Analyze", "生成代码阅读地图或静态调用栈"),
+    "ca": ("Code Entry (代码入口)", "Code Analyze", "一次分析生成阅读地图、调用栈、结构图和时序图"),
     "cd": ("Code Entry (代码入口)", "Code Debug", "分析启动入口并支持 --debugwait"),
     "ch": ("Code Entry (代码入口)", "Code How to Run", "生成项目的最短运行说明"),
     "cb": ("Debugging (调试)", "Code Breakpoint", "根据断点清单操作 Visual Studio 断点"),

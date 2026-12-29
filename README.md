@@ -4,10 +4,8 @@ Personal collection of reusable Codex skills.
 
 ## Included skills
 
-- **ca — Code Analyze** — static whole-program call-stack analysis from the main
-  entry point.
-- **ce — Code Entry** — key-node code entry guide for learning a repository
-  before tracing its full call stack.
+- **ca — Code Analyze** — generate a breadth-first code map with `ca map`, or
+  trace the static mainline call stack with `ca callstack`.
 - **cb — Code Breakpoint** — apply breakpoint manifests to a running Visual
   Studio instance.
 - **cbp — Code Breakpoint Planner** — turn a debugging goal and analysis

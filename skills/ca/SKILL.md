@@ -1,25 +1,95 @@
 ---
 name: ca
-description: Static code analysis from the main entry point to produce a readable whole-program call stack in study/. Use when the user says ca, code analyze, 静态分析调用栈, 从 main 入口分析, 整理调用链, or asks to output ca_年月日时分秒.txt.
+description: Static code analysis with two explicit modes. Use ca map for a breadth-first key-node reading guide and ca callstack for an ordered static call stack from the main entry. Bare ca defaults to callstack; treat legacy ce requests as ca map. Use for code maps, key nodes, call stacks, mainline flow, and execution order without modifying product code.
+metadata:
+  short-description: Build a code map or static call stack
 ---
 
 # CA: Code Analyze
 
-## Purpose
+## Modes
 
-Analyze code statically from the program entry point, merge and optimize the discovered call flow, and write a readable call stack summary under `<workspace>/study/` as:
+| Command | Purpose | Default output |
+|---|---|---|
+| `ca map` | Build a breadth-first reading guide of key repo nodes | `study/ca_map_yyyyMMdd_HHmmss.txt` |
+| `ca callstack` | Trace and organize the static call flow from the main entry | `study/ca_callstack_yyyyMMdd_HHmmss.txt` |
 
-```text
-<workspace>/study/ca_yyyyMMdd_HHmmss.txt
-```
+Mode resolution:
 
-Example:
+- Explicit `map`, 代码地图, 关键结点, 先看哪里, 架构入口 -> `map`.
+- Explicit `callstack`, 调用链, 调用栈, 主流程, 执行顺序, 从入口展开 -> `callstack`.
+- Bare `ca` with no directional wording -> `callstack`, preserving previous CA
+  behavior.
+- Legacy `ce` or Code Entry requests -> `map`.
 
-```text
-study/ca_20260605_193000.txt
-```
+Do not produce both reports in one run unless the user explicitly asks for both.
+These are static analyses; neither mode edits product code.
 
-## Workflow
+## Workflow: ca map
+
+1. Find the project type and entry hints using minimal reads:
+   - prefer explicit user context;
+   - inspect README run commands, build manifests, solution/project files, and
+     typical entry files;
+   - do not read or edit files whose name or path contains `test` unless the
+     user directly asks.
+
+2. Identify breadth-first key-node categories:
+   - entry and bootstrapping;
+   - configuration and environment overlays;
+   - dependency injection and service registration;
+   - routes, endpoints, commands, RPC handlers, and message consumers;
+   - core domain orchestration and main workflow;
+   - data access, external integrations, resilience, observability, and security.
+
+3. Choose **8-15** high-value nodes:
+   - one file or function should unlock a whole area;
+   - prefer the default runtime wiring over inactive alternates;
+   - each node gets one short explanation and one exact source link;
+   - do not expand full call order. This mode is a reading map, not a call stack.
+
+4. Write under `<workspace>/study/`:
+
+   ```text
+   ca_map_yyyyMMdd_HHmmss.txt
+   ```
+
+   Create `study/` when needed, use the current local time, and do not overwrite
+   an existing report. Honor an explicit output path.
+
+5. Use this report structure:
+
+   ```text
+   CA MAP 关键结点分析：<project name>
+   生成时间：<yyyy-MM-dd HH:mm:ss timezone>
+   工作区：<workspace root>
+   基线提交：<git commit subject, or "not a git repository">
+   分析范围：<default runtime path and exclusions>
+
+   == 关键结点清单（key nodes） ==
+
+   1) [Node name] — 一句话说明
+      - Link: <relative/source/path:line or clickable link>
+
+   ...
+   备注
+   - 这是广度优先的阅读地图，不展开完整调用栈。
+   - 动态注册、插件或反射行为需结合运行日志或断点确认。
+   ```
+
+Map scope:
+
+- 精简/只要入口到核心：5-7 nodes.
+- 默认：8-15 nodes.
+- 全量/覆盖所有模块：15-30 nodes grouped by module, still no full call stack.
+
+Map link order:
+
+1. `relative/path:lineStart-lineEnd` when exact lines are known;
+2. `relative/path` when lines are uncertain;
+3. a URL when the node is defined by external config or documentation.
+
+## Workflow: ca callstack
 
 1. Identify the workspace root and likely entry point:
    - Prefer explicit user input if provided.
@@ -69,10 +139,10 @@ study/ca_20260605_193000.txt
 5. Write the final output file:
    - Use `<workspace>/study/`.
    - Create `study/` when it does not exist.
-   - Filename format must be `ca_yyyyMMdd_HHmmss.txt`.
+   - Filename format must be `ca_callstack_yyyyMMdd_HHmmss.txt`.
    - Include a final note section explaining what the static analysis can prove and what requires runtime trace/debugger evidence.
 
-## Output Format
+## Output Format: ca callstack
 
 Use this structure:
 
@@ -99,7 +169,7 @@ Use this structure:
   - ...
 ```
 
-## Scope Control (Default vs Detailed)
+## Scope Control: ca callstack
 
 Default behavior (完全展开):
 - Expand the repository's own code along the main entry -> mainline path.

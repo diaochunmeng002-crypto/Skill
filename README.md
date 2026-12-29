@@ -6,6 +6,9 @@ Personal collection of reusable Codex skills.
 
 - **ca — Code Analyze** — perform one analysis and generate a reading map,
   static call stack, structure diagram, and sequence diagram.
+- **cq — Code Quiz** — analyze a real project and generate a small set of
+  senior-level, system-thinking questions with source-grounded answers in
+  collapsible Markdown blocks.
 - **cb — Code Breakpoint** — apply breakpoint manifests to a running Visual
   Studio instance.
 - **cbp — Code Breakpoint Planner** — turn a debugging goal and analysis

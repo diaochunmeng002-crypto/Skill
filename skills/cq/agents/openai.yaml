@@ -1,0 +1,4 @@
+interface:
+  display_name: "CQ — Code Quiz"
+  short_description: "Generate senior-level project interview Q&A"
+  default_prompt: "Use $cq to analyze this project and write a small set of senior-level, system-thinking questions with source-grounded answers inside collapsible Markdown details blocks in study/cq_*.md."

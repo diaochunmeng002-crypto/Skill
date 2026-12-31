@@ -30,6 +30,8 @@ SKILL_META = {
     "cq": ("Development Support (开发辅助)", "Code Quiz", "基于真实项目生成少量系统级面试问答 Markdown（答案折叠）"),
     "clg": ("Development Support (开发辅助)", "Code LLM Logging", "采集 LLM 输入输出并生成请求 Markdown"),
     "ct": ("Development Support (开发辅助)", "Code Translator", "把 TXT/Markdown 自然语言翻译为中文并生成 _cn 副本"),
+    "cz": ("Development Support (开发辅助)", "Code Zip", "把文本文件或目录无损打包为 CZ2 文本归档"),
+    "cuz": ("Development Support (开发辅助)", "Code Unzip", "校验并还原 CZ2 文件或目录归档"),
     "cbk": ("Repository Management (仓库管理)", "Code Backup", "把相对基线的变更文件复制到仓库同级时间戳目录"),
     "cs": ("Repository Management (仓库管理)", "Code Sync", "把当前 Skills 项目的本地 skills 同步到目标 Agent"),
     "cm": ("Repository Management (仓库管理)", "Code Manual", "列出 Git 仓库与本机 skill 状态"),

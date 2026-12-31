@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import io
 import json
@@ -45,6 +47,17 @@ ESCAPE_DECODE = {
     "r": "\r",
     "t": "\t",
 }
+TEXT_FILE_ENCODING = "utf8-lines-v1"
+BINARY_FILE_ENCODING = "base64-v1"
+LINE_ENDINGS = {
+    "CRLF": "\r\n",
+    "LF": "\n",
+    "CR": "\r",
+    "NONE": "",
+}
+FILE_MARKER = "@@CZ-FILE "
+DIRECTORY_MARKER = "@@CZ-DIR "
+END_MARKER = "@@CZ-END"
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -116,6 +129,32 @@ def unescape_text(text: str) -> str:
             continue
         raise RuntimeError(f"unknown escape sequence \\{code}")
     return "".join(result)
+
+
+def split_text_lines(text: str) -> list[tuple[str, str]]:
+    lines: list[tuple[str, str]] = []
+    start = 0
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\r":
+            if index + 1 < len(text) and text[index + 1] == "\n":
+                lines.append((text[start:index], "CRLF"))
+                index += 2
+            else:
+                lines.append((text[start:index], "CR"))
+                index += 1
+            start = index
+            continue
+        if char == "\n":
+            lines.append((text[start:index], "LF"))
+            index += 1
+            start = index
+            continue
+        index += 1
+    if start < len(text):
+        lines.append((text[start:], "NONE"))
+    return lines
 
 
 def crockford_encode(data: bytes) -> str:
@@ -380,6 +419,11 @@ def snapshot_directory(root: Path, include_all: bool) -> dict:
                 unsupported.append(relative)
                 continue
             content = path.read_bytes()
+            try:
+                content.decode("utf-8")
+                encoding = TEXT_FILE_ENCODING
+            except UnicodeDecodeError:
+                encoding = BINARY_FILE_ENCODING
             total_bytes += len(content)
             members.append(
                 {
@@ -388,6 +432,7 @@ def snapshot_directory(root: Path, include_all: bool) -> dict:
                     "bytes": len(content),
                     "mode": file_mode(path),
                     "sha256": sha256_bytes(content),
+                    "encoding": encoding,
                 }
             )
 
@@ -423,6 +468,65 @@ def build_zip(root: Path, members: list[dict]) -> bytes:
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, content, compress_type=zipfile.ZIP_DEFLATED)
     return buffer.getvalue()
+
+
+def read_checked_file(root: Path, member: dict) -> bytes:
+    content = (root / member["path"]).read_bytes()
+    if (
+        len(content) != member["bytes"]
+        or sha256_bytes(content) != member["sha256"]
+    ):
+        raise RuntimeError(f"source changed after preflight: {member['path']}")
+    return content
+
+
+def build_text_directory_content(root: Path, record: dict) -> str:
+    file_count = sum(
+        1 for member in record["members"] if member["type"] == "file"
+    )
+    directory_count = len(record["members"]) - file_count
+    header = {
+        "version": FORMAT_VERSION,
+        "kind": "directory",
+        "layout": "text",
+        "name": root.name,
+        "encoding": "cz-readable-v1",
+        "file_count": file_count,
+        "directory_count": directory_count,
+        "total_bytes": record["total_bytes"],
+    }
+    lines = [FORMAT_VERSION, canonical_json(header)]
+    for member in record["members"]:
+        if member["type"] == "directory":
+            lines.append(
+                DIRECTORY_MARKER
+                + canonical_json(
+                    {"path": member["path"], "type": "directory"}
+                )
+            )
+            continue
+
+        content = read_checked_file(root, member)
+        file_metadata = {
+            "path": member["path"],
+            "type": "file",
+            "encoding": member["encoding"],
+            "bytes": member["bytes"],
+            "mode": member["mode"],
+            "sha256": member["sha256"],
+        }
+        lines.append(FILE_MARKER + canonical_json(file_metadata))
+        if member["encoding"] == TEXT_FILE_ENCODING:
+            text = content.decode("utf-8")
+            for line, ending in split_text_lines(text):
+                lines.append(
+                    "|" + escape_text(line) + "\t" + ending
+                )
+        else:
+            lines.append("|" + base64.b64encode(content).decode("ascii"))
+        lines.append(END_MARKER)
+    lines.append("END")
+    return "\n".join(lines) + "\n"
 
 
 def output_for_input(source: Path) -> Path:
@@ -506,6 +610,7 @@ def pack_directory_plan(
     output: Path,
     include_all: bool,
     force: bool,
+    photo: bool,
 ) -> tuple[dict, str]:
     snapshot = snapshot_directory(source, include_all)
     if snapshot["unsupported"]:
@@ -518,6 +623,7 @@ def pack_directory_plan(
         "source": str(source),
         "output": str(output),
         "include_all": include_all,
+        "layout": "blocks" if photo else "text",
         "force": force,
         **snapshot,
     }
@@ -528,6 +634,16 @@ def print_pack_directory_plan(record: dict, fingerprint: str) -> None:
     print("CZ 预检：尚未压缩")
     print(f"源目录：{record['source']}")
     print(f"将生成：{record['output']}")
+    layout = (
+        "photo blocks（zlib + Crockford Base32）"
+        if record["layout"] == "blocks"
+        else "明文 text（源码按行显示，非 UTF-8 文件用 Base64）"
+    )
+    print(f"归档布局：{layout}")
+    print(
+        "收录范围：仅上方源目录内的当前成员；目录外的日志、缓存、"
+        "轨迹文件（例如 AppData/Temp 中的运行时产物）不扫描、不打包。"
+    )
     print(f"包含成员：{len(record['members'])}")
     for member in record["members"]:
         if member["type"] == "directory":
@@ -535,12 +651,14 @@ def print_pack_directory_plan(record: dict, fingerprint: str) -> None:
         else:
             print(
                 f"  - {member['path']}  ({member['bytes']} bytes, "
-                f"mode={member['mode']})"
+                f"mode={member['mode']}, encoding={member['encoding']})"
             )
     print(f"默认排除：{', '.join(record['excluded']) if record['excluded'] else '无'}")
     print(f"原始大小：{record['total_bytes']} bytes")
     print(f"Plan ID：{fingerprint}")
-    print("当前尚未写入文件。确认后使用 --apply --plan-id 执行。")
+    print(
+        "当前尚未写入文件。确认后带相同选项并使用 --apply --plan-id 执行。"
+    )
 
 
 def apply_pack_directory(
@@ -549,49 +667,62 @@ def apply_pack_directory(
     include_all: bool,
     force: bool,
     expected_plan_id: str,
+    photo: bool,
 ) -> None:
     record, fingerprint = pack_directory_plan(
-        source, output, include_all, force
+        source, output, include_all, force, photo
     )
     if fingerprint != expected_plan_id:
         raise RuntimeError("Plan ID changed; rerun preflight before packing.")
     if path_lexists(output) and not force:
         raise RuntimeError(f"output already exists: {output}")
 
-    archive_bytes = build_zip(source, record["members"])
-    _, current_fingerprint = pack_directory_plan(
-        source, output, include_all, force
-    )
-    if current_fingerprint != expected_plan_id:
-        raise RuntimeError("source changed while packing; rerun preflight before packing")
-    encoded = crockford_encode(archive_bytes)
-    blocks = encode_blocks(encoded, DEFAULT_BLOCK_SIZE)
-    header = {
-        "version": FORMAT_VERSION,
-        "kind": "directory",
-        "layout": "blocks",
-        "name": source.name,
-        "encoding": "crockford32",
-        "compression": "zip-deflate",
-        "archive_bytes": len(archive_bytes),
-        "archive_sha256": sha256_bytes(archive_bytes),
-        "block_size": DEFAULT_BLOCK_SIZE,
-        "block_count": len(blocks),
-        "members": record["members"],
-    }
-    content = (
-        FORMAT_VERSION
-        + "\n"
-        + canonical_json(header)
-        + "\n"
-        + "\n".join(blocks)
-        + "\nEND\n"
-    )
+    if photo:
+        archive_bytes = build_zip(source, record["members"])
+        _, current_fingerprint = pack_directory_plan(
+            source, output, include_all, force, photo
+        )
+        if current_fingerprint != expected_plan_id:
+            raise RuntimeError(
+                "source changed while packing; rerun preflight before packing"
+            )
+        encoded = crockford_encode(archive_bytes)
+        blocks = encode_blocks(encoded, DEFAULT_BLOCK_SIZE)
+        header = {
+            "version": FORMAT_VERSION,
+            "kind": "directory",
+            "layout": "blocks",
+            "name": source.name,
+            "encoding": "crockford32",
+            "compression": "zip-deflate",
+            "archive_bytes": len(archive_bytes),
+            "archive_sha256": sha256_bytes(archive_bytes),
+            "block_size": DEFAULT_BLOCK_SIZE,
+            "block_count": len(blocks),
+            "members": record["members"],
+        }
+        content = (
+            FORMAT_VERSION
+            + "\n"
+            + canonical_json(header)
+            + "\n"
+            + "\n".join(blocks)
+            + "\nEND\n"
+        )
+    else:
+        content = build_text_directory_content(source, record)
+        _, current_fingerprint = pack_directory_plan(
+            source, output, include_all, force, photo
+        )
+        if current_fingerprint != expected_plan_id:
+            raise RuntimeError(
+                "source changed while packing; rerun preflight before packing"
+            )
     write_package(output, content, force)
     print(f"已生成：{output}")
     print(
         f"类型：directory | members={len(record['members'])} | "
-        f"bytes={record['total_bytes']}"
+        f"layout={record['layout']} | bytes={record['total_bytes']}"
     )
 
 
@@ -600,7 +731,7 @@ def parse_archive_text(text: str) -> dict:
     lines = normalized.split("\n")
     if lines and lines[-1] == "":
         lines.pop()
-    if len(lines) < 4 or lines[0] != FORMAT_VERSION or lines[-1] != "END":
+    if len(lines) < 3 or lines[0] != FORMAT_VERSION or lines[-1] != "END":
         raise RuntimeError("invalid CZ archive envelope")
     try:
         header = json.loads(lines[1])
@@ -623,6 +754,12 @@ def parse_archive_text(text: str) -> dict:
         if len(raw) != header.get("bytes") or sha256_bytes(raw) != header.get("sha256"):
             raise RuntimeError("file size or SHA-256 mismatch")
         return {"header": header, "file_bytes": raw}
+    if layout == "text":
+        if header.get("kind") != "directory":
+            raise RuntimeError("text layout must describe a directory archive")
+        if header.get("encoding") != "cz-readable-v1":
+            raise RuntimeError("unsupported text layout encoding")
+        return parse_text_directory_package(header, body_lines)
     if layout != "blocks":
         raise RuntimeError(f"unsupported payload layout: {layout}")
     if header.get("kind") not in {"file", "directory"}:
@@ -644,6 +781,157 @@ def parse_archive_text(text: str) -> dict:
     if kind == "directory":
         return {"header": header, "zip_bytes": archive_bytes}
     raise RuntimeError(f"unsupported archive kind: {kind}")
+
+
+def validate_text_file_metadata(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise RuntimeError("file section metadata must be a JSON object")
+    expected_keys = {"path", "type", "encoding", "bytes", "mode", "sha256"}
+    if set(value) != expected_keys:
+        raise RuntimeError("invalid file section metadata fields")
+    path = validate_member_name(value.get("path"))
+    if value.get("type") != "file":
+        raise RuntimeError(f"invalid file section type: {path}")
+    encoding = value.get("encoding")
+    if encoding not in {TEXT_FILE_ENCODING, BINARY_FILE_ENCODING}:
+        raise RuntimeError(f"unsupported file encoding for {path}: {encoding}")
+    size = value.get("bytes")
+    if type(size) is not int or size < 0:
+        raise RuntimeError(f"invalid byte size for {path}")
+    mode = value.get("mode")
+    if not isinstance(mode, str) or not re.fullmatch(r"[0-7]{3,6}", mode):
+        raise RuntimeError(f"invalid file mode for {path}")
+    sha256 = value.get("sha256")
+    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise RuntimeError(f"invalid SHA-256 for {path}")
+    return {
+        "path": path,
+        "type": "file",
+        "encoding": encoding,
+        "bytes": size,
+        "mode": mode,
+        "sha256": sha256,
+    }
+
+
+def parse_text_directory_package(
+    header: dict, body_lines: list[str]
+) -> dict:
+    members: list[dict] = []
+    file_map: dict[str, bytes] = {}
+    seen: set[str] = set()
+    current: dict | None = None
+    content_lines: list[str] = []
+
+    def finish_file() -> None:
+        nonlocal current, content_lines
+        if current is None:
+            raise RuntimeError("unexpected file section end")
+        path = current["path"]
+        if path in seen:
+            raise RuntimeError(f"duplicate member path: {path}")
+        if current["encoding"] == TEXT_FILE_ENCODING:
+            pieces: list[str] = []
+            for encoded_line in content_lines:
+                if not encoded_line.startswith("|"):
+                    raise RuntimeError(f"invalid text content line for {path}")
+                payload = encoded_line[1:]
+                if "\t" not in payload:
+                    raise RuntimeError(f"missing newline marker for {path}")
+                body, ending = payload.rsplit("\t", 1)
+                if ending not in LINE_ENDINGS:
+                    raise RuntimeError(f"unknown newline marker for {path}")
+                pieces.append(unescape_text(body))
+                pieces.append(LINE_ENDINGS[ending])
+            raw = "".join(pieces).encode("utf-8")
+        else:
+            if len(content_lines) != 1 or not content_lines[0].startswith("|"):
+                raise RuntimeError(f"invalid Base64 section for {path}")
+            encoded = content_lines[0][1:]
+            try:
+                raw = base64.b64decode(encoded, validate=True)
+            except (binascii.Error, ValueError) as error:
+                raise RuntimeError(f"invalid Base64 content for {path}") from error
+        if (
+            len(raw) != current["bytes"]
+            or sha256_bytes(raw) != current["sha256"]
+        ):
+            raise RuntimeError(f"file size or SHA-256 mismatch: {path}")
+        seen.add(path)
+        members.append(
+            {
+                "path": path,
+                "type": "file",
+                "encoding": current["encoding"],
+                "bytes": current["bytes"],
+                "mode": current["mode"],
+                "sha256": current["sha256"],
+            }
+        )
+        file_map[path] = raw
+        current = None
+        content_lines = []
+
+    for line in body_lines:
+        if current is not None:
+            if line == END_MARKER:
+                finish_file()
+            elif line.startswith("|"):
+                content_lines.append(line)
+            else:
+                raise RuntimeError(
+                    f"invalid content line in file section: {current['path']}"
+                )
+            continue
+
+        if line.startswith(FILE_MARKER):
+            try:
+                metadata = json.loads(line[len(FILE_MARKER) :])
+            except json.JSONDecodeError as error:
+                raise RuntimeError("invalid file section metadata JSON") from error
+            current = validate_text_file_metadata(metadata)
+            content_lines = []
+            continue
+        if line.startswith(DIRECTORY_MARKER):
+            try:
+                metadata = json.loads(line[len(DIRECTORY_MARKER) :])
+            except json.JSONDecodeError as error:
+                raise RuntimeError("invalid directory section metadata JSON") from error
+            if not isinstance(metadata, dict) or set(metadata) != {"path", "type"}:
+                raise RuntimeError("invalid directory section metadata fields")
+            if metadata.get("type") != "directory":
+                raise RuntimeError("invalid directory section type")
+            path = validate_member_name(metadata.get("path"))
+            if path in seen:
+                raise RuntimeError(f"duplicate member path: {path}")
+            seen.add(path)
+            members.append({"path": path, "type": "directory"})
+            continue
+        if line == END_MARKER:
+            raise RuntimeError("unexpected file section end")
+        raise RuntimeError("invalid directory text section")
+
+    if current is not None:
+        raise RuntimeError(f"unterminated file section: {current['path']}")
+
+    file_count = sum(1 for member in members if member["type"] == "file")
+    directory_count = len(members) - file_count
+    total_bytes = sum(
+        member["bytes"] for member in members if member["type"] == "file"
+    )
+    if (
+        header.get("file_count") != file_count
+        or header.get("directory_count") != directory_count
+        or header.get("total_bytes") != total_bytes
+    ):
+        raise RuntimeError("directory section counts do not match header")
+
+    header["members"] = members
+    return {
+        "header": header,
+        "members": members,
+        "file_map": file_map,
+    }
 
 
 def validate_directory_package(header: dict, zip_bytes: bytes) -> None:
@@ -690,7 +978,7 @@ def inspect_archive(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     parsed = parse_archive_text(text)
     header = parsed["header"]
-    if header["kind"] == "directory":
+    if header["kind"] == "directory" and header.get("layout") == "blocks":
         validate_directory_package(header, parsed["zip_bytes"])
     return parsed
 
@@ -715,6 +1003,7 @@ def inspect_plan(
         "target_state": target_state,
         "force": force,
         "kind": header["kind"],
+        "layout": header.get("layout"),
         "name": header["name"],
         "members": header.get("members"),
     }
@@ -725,6 +1014,14 @@ def print_unpack_plan(record: dict, fingerprint: str) -> None:
     print("CUZ 预检：尚未还原")
     print(f"压缩包：{record['archive']}")
     print(f"类型：{record['kind']}")
+    layout_labels = {
+        "text": "text（明文可读）",
+        "blocks": "blocks（压缩分块）",
+        "line": "line（明文转义）",
+    }
+    print(
+        f"归档布局：{layout_labels.get(record['layout'], record['layout'])}"
+    )
     print(f"原始名称：{record['name']}")
     print(f"还原目标：{record['output']}")
     if record["kind"] == "directory":
@@ -733,9 +1030,14 @@ def print_unpack_plan(record: dict, fingerprint: str) -> None:
             if member["type"] == "directory":
                 print(f"  - {member['path']}\\  [empty directory]")
             else:
+                encoding = (
+                    f", encoding={member['encoding']}"
+                    if member.get("encoding")
+                    else ""
+                )
                 print(
                     f"  - {member['path']}  ({member['bytes']} bytes, "
-                    f"mode={member['mode']})"
+                    f"mode={member['mode']}{encoding})"
                 )
     if record["output_exists"]:
         print("冲突：目标已存在；需要显式使用 --force")
@@ -787,7 +1089,7 @@ def apply_unpack(
             tempfile.mkdtemp(prefix=f".{output.name}.cuz-stage-", dir=str(output.parent))
         )
         try:
-            with zipfile.ZipFile(io.BytesIO(parsed["zip_bytes"]), "r") as zip_archive:
+            if header.get("layout") == "text":
                 for member in header["members"]:
                     relative = validate_member_name(member["path"])
                     target = stage / relative
@@ -795,8 +1097,23 @@ def apply_unpack(
                         target.mkdir(parents=True, exist_ok=True)
                         continue
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(zip_archive.read(relative))
+                    target.write_bytes(parsed["file_map"][relative])
                     restore_mode(target, member.get("mode", "100644"))
+            elif header.get("layout") == "blocks":
+                with zipfile.ZipFile(
+                    io.BytesIO(parsed["zip_bytes"]), "r"
+                ) as zip_archive:
+                    for member in header["members"]:
+                        relative = validate_member_name(member["path"])
+                        target = stage / relative
+                        if member["type"] == "directory":
+                            target.mkdir(parents=True, exist_ok=True)
+                            continue
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(zip_archive.read(relative))
+                        restore_mode(target, member.get("mode", "100644"))
+            else:
+                raise RuntimeError("unsupported directory archive layout")
             ensure_target_unchanged(output, record["target_state"])
             replace_with_staged(stage, output)
         finally:
@@ -855,6 +1172,7 @@ def command_pack(arguments: argparse.Namespace) -> int:
         output,
         arguments.include_all,
         arguments.force,
+        arguments.photo,
     )
     if arguments.apply:
         if not arguments.plan_id:
@@ -865,6 +1183,7 @@ def command_pack(arguments: argparse.Namespace) -> int:
             arguments.include_all,
             arguments.force,
             arguments.plan_id,
+            arguments.photo,
         )
         return 0
     if arguments.plan_id:

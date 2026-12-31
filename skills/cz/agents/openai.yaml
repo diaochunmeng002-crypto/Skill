@@ -1,4 +1,4 @@
 interface:
   display_name: "CZ — Code Zip"
-  short_description: "Pack files or directories into a verified CZ archive"
-  default_prompt: "Use $cz to pack the requested file or directory into a verified single-file CZ text archive; for directories, show the detailed manifest and wait for confirmation."
+  short_description: "Pack files or directories into readable, verified CZ archives"
+  default_prompt: "Use $cz to pack the requested file or directory into a verified CZ archive with readable plaintext output by default; use --photo only when explicitly requested. For directories, show the detailed manifest and scope boundary, then wait for confirmation."

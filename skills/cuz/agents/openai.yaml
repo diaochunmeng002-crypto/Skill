@@ -1,4 +1,4 @@
 interface:
   display_name: "CUZ — Code Unzip"
-  short_description: "Verify and restore CZ archives to files or directories"
-  default_prompt: "Use $cuz to inspect a CZ archive, show its contents, and restore the original file or directory after confirmation."
+  short_description: "Verify and restore readable CZ files or directories"
+  default_prompt: "Use $cuz to inspect a readable text or compressed-block CZ archive, show its layout and contents, and restore the original file or directory after confirmation."

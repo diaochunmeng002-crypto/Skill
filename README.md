@@ -9,8 +9,8 @@ Personal collection of reusable Codex skills.
 - **cq — Code Quiz** — analyze a real project and generate a small set of
   senior-level, system-thinking questions with source-grounded answers in
   collapsible Markdown blocks.
-- **cz — Code Zip** — pack one file or an entire directory into a
-  verified, lossless CZ2 text archive.
+- **cz — Code Zip** — pack one file or an entire directory into a verified,
+  lossless CZ2 archive with readable plaintext output by default.
 - **cuz — Code Unzip** — inspect, verify, and restore CZ2 archives without
   silent overwrites or unsafe member paths.
 - **cb — Code Breakpoint** — apply breakpoint manifests to a running Visual
